@@ -254,3 +254,38 @@ func TestTemplate_Panics(t *testing.T) {
 		tester.AssertEqual(t, w.String(), "{{v")
 	})
 }
+
+type nilStringer struct{ s string }
+
+func (n *nilStringer) String() string { return n.s } // Panics if n is nil.
+
+func TestTemplate_PropagatePanics(t *testing.T) {
+	t.Parallel()
+	tpl := New(`a={{a}} b={{b}}`, "{{", "}}")
+	t.Run("typed nil stringer", func(t *testing.T) {
+		var s *nilStringer
+		tester.AssertPanic(t, func() { _, _ = tpl.ExecuteString(map[string]any{"a": 1, "b": s}) })
+	})
+	t.Run("value func", func(t *testing.T) {
+		f := func() string { panic("boom") }
+		tester.AssertPanic(t, func() { _, _ = tpl.ExecuteString(map[string]any{"a": 1, "b": f}) })
+	})
+	t.Run("tag func", func(t *testing.T) {
+		tester.AssertPanic(t, func() {
+			_, _ = tpl.ExecuteFuncString(func(string) ([]byte, bool) { panic("boom") })
+		})
+	})
+	t.Run("not found handler", func(t *testing.T) {
+		tpl := New(`{{a}}`, "{{", "}}")
+		tpl.WithNotFound(func(io.Writer, string) error { panic("boom") })
+		tester.AssertPanic(t, func() { _, _ = tpl.ExecuteString(nil) })
+	})
+}
+
+func TestTemplate_MustPanicsOnError(t *testing.T) {
+	t.Parallel()
+	tpl := New(`{{a}}`, "{{", "}}")
+	tpl.WithNotFound(func(io.Writer, string) error { return io.ErrUnexpectedEOF })
+	r, _ := tester.AssertPanic(t, func() { tpl.MustExecuteString(nil) })
+	tester.AssertEqual(t, any(io.ErrUnexpectedEOF), r)
+}

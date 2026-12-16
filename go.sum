@@ -1,4 +1,4 @@
-github.com/aileron-projects/go-tester v0.0.1 h1:2NKsmt6muxEZQqZH3ngKxpKWwE5dToWeEBQXH0U72cM=
-github.com/aileron-projects/go-tester v0.0.1/go.mod h1:tYtuLZkWS1gJzPbtTSYm6Byq4BYOmv+LnBe8NPpWq4s=
+github.com/aileron-projects/go-tester v0.0.4 h1:YGJAqZxE5mEYpQx7Zrm+b0iiCNyM5Nr445umTt8s2pU=
+github.com/aileron-projects/go-tester v0.0.4/go.mod h1:tYtuLZkWS1gJzPbtTSYm6Byq4BYOmv+LnBe8NPpWq4s=
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=

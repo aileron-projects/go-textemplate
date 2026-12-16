@@ -188,43 +188,46 @@ func (t *Template) ExecuteWriterFunc(w io.Writer, tf TagFunc) error {
 }
 
 func (t *Template) execute(w io.Writer, m map[string]any, tf TagFunc) (err error) {
-	defer func() { recover() }() // Recover from panics.
-
 	var found bool
 	buf := make([]byte, 0, 32) // Reusable buffer.
 	for _, s := range t.segs {
 		if !s.isTag {
-			_, err = w.Write(s.value)
-			mustNil(err)
+			if _, err = w.Write(s.value); err != nil {
+				return err
+			}
 			continue
 		}
 		if m != nil {
 			if buf, found = appendTagValue(buf[:0], m, s.tag); found {
-				_, err = w.Write(buf)
-				mustNil(err)
+				if _, err = w.Write(buf); err != nil {
+					return err
+				}
 				continue
 			}
 		}
 		if tf != nil {
 			if b, found := tf(s.tag); found {
-				_, err = w.Write(b)
-				mustNil(err)
+				if _, err = w.Write(b); err != nil {
+					return err
+				}
 				continue
 			}
 		}
 		if t.defaults != nil {
 			if buf, found = appendTagValue(buf[:0], t.defaults, s.tag); found {
-				_, err = w.Write(buf)
-				mustNil(err)
+				if _, err = w.Write(buf); err != nil {
+					return err
+				}
 				continue
 			}
 		}
 		if t.notFound != nil {
 			err = t.notFound(w, s.tag)
-			mustNil(err)
 		} else {
 			_, err = w.Write([]byte(t.tagStart + s.tag + t.tagEnd))
-			mustNil(err)
+		}
+		if err != nil {
+			return err
 		}
 	}
 	return nil
