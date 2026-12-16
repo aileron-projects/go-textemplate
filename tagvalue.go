@@ -2,6 +2,7 @@ package textemplate
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 )
@@ -75,14 +76,22 @@ func appendTagValue(dst []byte, m map[string]any, tag string) (b []byte, found b
 }
 
 // appendComplex appends the string form of the complex number c to dst.
+// The output is the same as [strconv.FormatComplex] and [fmt.Sprint].
+// bitSize is the size of each of the real and imaginary parts (32 or 64).
 // It can be removed once strconv provides an equivalent function.
 func appendComplex(dst []byte, c complex128, fmt byte, prec int, bitSize int) []byte {
 	dst = append(dst, '(')
-	dst = strconv.AppendFloat(dst, float64(real(c)), fmt, prec, bitSize)
-	if imag(c) >= 0 {
+	dst = strconv.AppendFloat(dst, real(c), fmt, prec, bitSize)
+	// The imaginary part always needs a sign.
+	// AppendFloat adds a sign to negative values (including -0 and -Inf)
+	// and to +Inf, but not to non-negative finite values and NaN
+	// (regardless of the sign bit of NaN).
+	// Append '+' for the latter cases.
+	im := imag(c)
+	if math.IsNaN(im) || (!math.Signbit(im) && !math.IsInf(im, 1)) {
 		dst = append(dst, '+')
 	}
-	dst = strconv.AppendFloat(dst, float64(imag(c)), fmt, prec, bitSize)
+	dst = strconv.AppendFloat(dst, im, fmt, prec, bitSize)
 	dst = append(dst, 'i', ')')
 	return dst
 }
