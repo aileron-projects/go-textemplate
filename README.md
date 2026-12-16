@@ -1,4 +1,4 @@
-<!-- markdownlint-disable MD033 MD041 -->
+<!-- markdownlint-disable MD013 MD033 MD041 -->
 
 <div align="center">
 
@@ -45,12 +45,12 @@ Parse a template once with `New`, then execute it as many times as you need.
 
 ## Template Syntax
 
-| Item     | Rule                                                                                 |
-| -------- | ------------------------------------------------------------------------------------ |
-| Tag name | `[0-9a-zA-Z_\-]+(?:\.[0-9a-zA-Z_\-]+)*` (e.g. `foo`, `foo-bar`, `foo.bar.baz`)        |
-| Dots     | Used only for nested map access. Dots cannot be leading, trailing, or consecutive.   |
-| Spaces   | Spaces around the tag name are ignored. `{{foo}}` equals `{{ foo }}`.                |
-| Brackets | Any pair of strings passed to `New(tpl, start, end)`.                                |
+| Item     | Rule                                                                                                    |
+| -------- | ------------------------------------------------------------------------------------------------------- |
+| Tag name | `[0-9a-zA-Z_\-]+(?:\.[0-9a-zA-Z_\-]+)*` (e.g. `foo`, `foo-bar`, `foo.bar.baz`)                          |
+| Dots     | Used only for nested map access. Dots cannot be leading, trailing, or consecutive.                      |
+| Spaces   | Spaces around the tag name are ignored. `{{foo}}` equals `{{ foo }}`.                                   |
+| Brackets | Any pair of strings passed to `New(tpl, start, end)`.                                                   |
 | Escape   | Escape brackets as [regexp.QuoteMeta](https://pkg.go.dev/regexp#QuoteMeta) does (e.g. `\{\{` for `{{`). |
 
 ### Value Lookup Order
@@ -64,18 +64,18 @@ Each tag is resolved in the following order. The first match is used.
 
 ### Supported Types
 
-| Kind      | Types                                                                                         |
-| --------- | --------------------------------------------------------------------------------------------- |
-| Basic     | `string`, `[]byte`, `bool`                                                                    |
-| Numbers   | `int*`, `uint*`, `float32`, `float64`, `complex64`, `complex128`                              |
+| Kind      | Types                                                                                               |
+| --------- | --------------------------------------------------------------------------------------------------- |
+| Basic     | `string`, `[]byte`, `bool`                                                                          |
+| Numbers   | `int*`, `uint*`, `float32`, `float64`, `complex64`, `complex128`                                    |
 | Interface | `interface{ String() string }`, `interface{ Bytes() []byte }`, `interface{ Append([]byte) []byte }` |
-| Function  | `func() string`, `func() []byte`                                                              |
-| Others    | Formatted with `fmt.Append`                                                                   |
+| Function  | `func() string`, `func() []byte`                                                                    |
+| Others    | Formatted with `fmt.Append`                                                                         |
 
 ## API Overview
 
-| Method                                                   | Input            | Output              |
-| -------------------------------------------------------- | ---------------- | ------------------- |
+| Method                                                    | Input            | Output                            |
+| --------------------------------------------------------- | ---------------- | --------------------------------- |
 | `Execute` / `ExecuteString` / `ExecuteWriter`             | `map[string]any` | `[]byte` / `string` / `io.Writer` |
 | `ExecuteFunc` / `ExecuteFuncString` / `ExecuteWriterFunc` | `TagFunc`        | `[]byte` / `string` / `io.Writer` |
 
