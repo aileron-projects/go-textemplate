@@ -1,6 +1,7 @@
 package textemplate
 
 import (
+	"math"
 	"testing"
 
 	"github.com/aileron-projects/go-tester"
@@ -77,4 +78,35 @@ func TestAppendTagValue(t *testing.T) {
 			})
 		}
 	})
+}
+
+func TestAppendComplex(t *testing.T) {
+	t.Parallel()
+	inf, nan, negZero := math.Inf(1), math.NaN(), math.Copysign(0, -1)
+	testCases := map[string]struct {
+		c       complex128
+		bitSize int
+		expect  string
+	}{
+		"positive imag":  {complex(1, 2), 64, "(1+2i)"},
+		"negative imag":  {complex(1, -2), 64, "(1-2i)"},
+		"zero imag":      {complex(1, 0), 64, "(1+0i)"},
+		"-0 imag":        {complex(1, negZero), 64, "(1-0i)"},
+		"+Inf imag":      {complex(1, inf), 64, "(1+Infi)"},
+		"-Inf imag":      {complex(1, -inf), 64, "(1-Infi)"},
+		"NaN imag":       {complex(1, nan), 64, "(1+NaNi)"},
+		"-NaN imag":      {complex(1, math.Copysign(nan, -1)), 64, "(1+NaNi)"},
+		"-0 real":        {complex(negZero, 1), 64, "(-0+1i)"},
+		"+Inf real":      {complex(inf, 1), 64, "(+Inf+1i)"},
+		"NaN real":       {complex(nan, 1), 64, "(NaN+1i)"},
+		"exponent":       {complex(1e21, 1.5e-7), 64, "(1e+21+1.5e-07i)"},
+		"complex64":      {complex(1.1, -2.2), 32, "(1.1-2.2i)"},
+		"complex64 +Inf": {complex(1, inf), 32, "(1+Infi)"},
+	}
+	for name, tc := range testCases {
+		t.Run(name, func(t *testing.T) {
+			got := appendComplex([]byte("#"), tc.c, 'g', -1, tc.bitSize)
+			tester.AssertEqual(t, "#"+tc.expect, string(got))
+		})
+	}
 }
