@@ -15,17 +15,17 @@
 **Simple and fast text template engine for Go.**
 
 `go-textemplate` only replaces tags such as `{{ name }}` with values.
-No loops, no conditions, no functions in templates.
-If you need those, use [text/template](https://pkg.go.dev/text/template).
+It does not support loops, conditions, or functions in templates.
+If you need them, use [text/template](https://pkg.go.dev/text/template).
 
 ## Features
 
-- Customizable brackets (`{{ }}`, `% %`, `${ }`, ...)
+- Custom brackets (`{{ }}`, `% %`, `${ }`, ...)
 - Nested map access with dots (`{{ foo.bar.baz }}`)
 - Many value types (strings, numbers, Stringer, functions, ...)
-- Default values and custom not-found handler
-- Fast and few allocations (see [Benchmarks](#benchmarks))
-- Standard library only
+- Default values and a custom not-found handler
+- Fast with few allocations (see [Benchmarks](#benchmarks))
+- No dependencies (standard library only)
 
 ## Installation
 
@@ -41,26 +41,26 @@ fmt.Println(tpl.MustExecuteString(map[string]any{"value": "world"}))
 // Output: Hello world!!
 ```
 
-Parse a template once with `New` and execute it many times.
+Parse a template once with `New`, then execute it as many times as you need.
 
 ## Template Syntax
 
 | Item     | Rule                                                                                 |
 | -------- | ------------------------------------------------------------------------------------ |
 | Tag name | `[0-9a-zA-Z_\-]+(?:\.[0-9a-zA-Z_\-]+)*` (e.g. `foo`, `foo-bar`, `foo.bar.baz`)        |
-| Dots     | Used only for nested map access. Must not be leading, trailing or consecutive.       |
+| Dots     | Used only for nested map access. Dots cannot be leading, trailing, or consecutive.   |
 | Spaces   | Spaces around the tag name are ignored. `{{foo}}` equals `{{ foo }}`.                |
-| Brackets | Any string pair given to `New(tpl, start, end)`.                                     |
-| Escape   | Escape brackets in the form of [regexp.QuoteMeta](https://pkg.go.dev/regexp#QuoteMeta) (e.g. `\{\{` for `{{`). |
+| Brackets | Any pair of strings passed to `New(tpl, start, end)`.                                |
+| Escape   | Escape brackets as [regexp.QuoteMeta](https://pkg.go.dev/regexp#QuoteMeta) does (e.g. `\{\{` for `{{`). |
 
 ### Value Lookup Order
 
-Each tag is resolved in the following order. The first match wins.
+Each tag is resolved in the following order. The first match is used.
 
 1. Values passed to `Execute*` (map or `TagFunc`)
 2. Default values registered by `WithDefaults`
 3. Not-found handler registered by `WithNotFound`
-4. Otherwise, the tag is output as it is (e.g. `{{foo}}`)
+4. Otherwise, the tag is output as it is, without surrounding spaces (e.g. `{{ foo }}` is output as `{{foo}}`)
 
 ### Supported Types
 
@@ -128,20 +128,20 @@ fmt.Println(tpl.MustExecuteString(map[string]any{"value": "world!!"}))
 
 ## Benchmarks
 
-Results depend on the environment. Run them yourself with:
+Results vary by environment. To run the benchmarks yourself:
 
 ```sh
 go test -bench . -benchmem
 ```
 
-Various types template ([benchmark_test.go](./benchmark_test.go)):
+Template with various value types ([benchmark_test.go](./benchmark_test.go)):
 
 ```txt
 BenchmarkTextemplate-8    822277   1359 ns/op    496 B/op    3 allocs/op  ← this library
 BenchmarkTextTemplate-8   301384   4457 ns/op   1136 B/op   38 allocs/op  ← text/template
 ```
 
-URL-like string template ([_compare_benchmark_test.go](./_compare_benchmark_test.go)):
+Template for a URL-like string ([_compare_benchmark_test.go](./_compare_benchmark_test.go)):
 
 ```txt
 BenchmarkFmtFprintf-8                 5278726    357.0 ns/op   144 B/op    2 allocs/op
@@ -154,8 +154,8 @@ BenchmarkTextemplateExecuteWriter-8   2002717    505.3 ns/op   336 B/op    5 all
 ```
 
 > [!NOTE]
-> `_compare_benchmark_test.go` is ignored by `go test` to keep this module dependency free.
-> To run it, rename the file without the leading `_` and run `go get github.com/valyala/fasttemplate`.
+> `_compare_benchmark_test.go` is ignored by `go test` to keep this module dependency-free.
+> To run it, remove the leading `_` from the file name and run `go get github.com/valyala/fasttemplate`.
 
 ## References
 

@@ -8,22 +8,25 @@ import (
 	"strings"
 )
 
-// tagRe is the tag regular expression.
+// tagRe is the regular expression for a tag name, including surrounding spaces.
 const tagRe = ` *[0-9a-zA-Z_\-]+(?:\.[A-Za-z0-9_\-]+)* *`
 
-// TagFunc returns tag value.
+// TagFunc returns the value for the given tag.
+// It returns found=false if the tag has no value.
 type TagFunc func(tag string) (value []byte, found bool)
 
-// segment is the template segment.
-// It represents a fixed value or a tag.
+// segment is a part of the template.
+// It represents either a fixed text or a tag.
 type segment struct {
-	isTag bool   // isTag if true, this segment is a tag to be resolved.
+	isTag bool   // isTag is true if this segment is a tag to be resolved.
 	tag   string // tag is the tag name.
-	value []byte // value is, if not tag, the fixed value for this segment.
+	value []byte // value is the fixed text of this segment. Used only when isTag is false.
 }
 
-// New returns a new instance of the Template.
-// Allowed tag name pattern is `[0-9a-zA-Z_\-]+(?:\.[A-Za-z0-9_\-]+)*`.
+// New parses the template tpl and returns a new [Template].
+// start and end are the brackets that enclose tags, such as "{{" and "}}".
+// Tag names must match the pattern `[0-9a-zA-Z_\-]+(?:\.[0-9a-zA-Z_\-]+)*`.
+// Brackets escaped in the form of [regexp.QuoteMeta] are treated as literal text.
 func New(tpl string, start, end string) *Template {
 	qStart := regexp.QuoteMeta(start)
 	qEnd := regexp.QuoteMeta(end)
@@ -36,13 +39,13 @@ func New(tpl string, start, end string) *Template {
 	}
 
 	segs := []*segment{}
-	bufSize := 0 // Initial estimated buffer size.
+	bufSize := 0 // Estimated initial buffer size.
 	pos := 0
 	for _, ids := range re.FindAllStringIndex(tpl, -1) {
 		tagStart, tagEnd := ids[0], ids[1]
 		fixedVal := unescape(tpl[pos:tagStart])
 		tagVal := strings.TrimSpace(tpl[tagStart+len(start) : tagEnd-len(end)])
-		bufSize += len(fixedVal) + 16 // Occupy initially 16 bytes for tag value.
+		bufSize += len(fixedVal) + 16 // Reserve 16 bytes for each tag value.
 		segs = append(segs, &segment{value: fixedVal})
 		segs = append(segs, &segment{isTag: true, tag: tagVal})
 		pos = tagEnd
@@ -59,9 +62,9 @@ func New(tpl string, start, end string) *Template {
 	}
 }
 
-// Template is the text template engine.
-// Use [New] to instantiate a new Template.
-// Template supports following types.
+// Template is a simple text template.
+// Use [New] to create a new Template.
+// Template supports the following value types.
 //
 //   - string
 //   - []byte
@@ -71,26 +74,28 @@ func New(tpl string, start, end string) *Template {
 //   - float32, float64
 //   - complex64, complex128
 //   - interface{ String() string }
-//   - interface{ Bytes() []bytes }
-//   - interface{ Append([]byte) []bytes }
+//   - interface{ Bytes() []byte }
+//   - interface{ Append([]byte) []byte }
 //   - func() string
 //   - func() []byte
-//   - others : fallback to fmt.Sprint
+//   - others: formatted with fmt.Append
 type Template struct {
 	tagStart string         // tagStart is the tag start marker.
 	tagEnd   string         // tagEnd is the tag end marker.
 	segs     []*segment     // segs is the segment list.
 	bufSize  int            // bufSize is the initial buffer size.
-	defaults map[string]any // defaultVals are the default tag values.
+	defaults map[string]any // defaults are the default tag values.
 
-	// notFound is called when no tag values were found.
+	// notFound is called when no value was found for a tag.
 	notFound func(io.Writer, string) error
 }
 
-// WithDefaults asscociates default values to the template.
+// WithDefaults registers default values to the template.
+// Default values are used when a tag value is not found in the values
+// given to the Execute methods.
 // WithDefaults can be called multiple times.
-// Currently there is no way to removed the registered value.
-// It replaces the existing value if duplicate keys were provided.
+// If a key is already registered, its value is overwritten.
+// Currently, there is no way to remove registered values.
 func (t *Template) WithDefaults(values map[string]any) {
 	if len(values) == 0 {
 		return
@@ -101,33 +106,32 @@ func (t *Template) WithDefaults(values map[string]any) {
 	maps.Copy(t.defaults, values)
 }
 
-// WithNotFound registeres not found hadler to the template.
-// notFound will be called as fallback when no tag values were found.
-// It replaces the existing notFound handler when called multiple times.
+// WithNotFound registers a not-found handler to the template.
+// notFound is called as a fallback when no value, including default values,
+// was found for a tag. It receives the writer and the tag name.
+// If WithNotFound is called multiple times, the last handler is used.
 // Use WithNotFound(nil) to remove the registered handler.
+// Without a handler, the tag is output as it is.
 func (t *Template) WithNotFound(notFound func(io.Writer, string) error) {
 	t.notFound = notFound
 }
 
-// Execute executes the template with given values.
+// Execute executes the template with the given values and returns the result.
 // See [Template] for supported data types.
 func (t *Template) Execute(m map[string]any) ([]byte, error) {
 	buf := bytes.NewBuffer(make([]byte, 0, t.bufSize))
 	err := t.execute(buf, m, nil)
 	return buf.Bytes(), err
-
 }
 
-// MustExecute calls [Execute].
-// It panics if an error was returned from [Execute].
+// MustExecute is like [Template.Execute] but panics if an error occurs.
 func (t *Template) MustExecute(m map[string]any) []byte {
 	b, err := t.Execute(m)
 	mustNil(err)
 	return b
-
 }
 
-// ExecuteString executes the template with given values.
+// ExecuteString executes the template with the given values and returns the result as a string.
 // See [Template] for supported data types.
 func (t *Template) ExecuteString(m map[string]any) (string, error) {
 	buf := bytes.NewBuffer(make([]byte, 0, t.bufSize))
@@ -135,53 +139,50 @@ func (t *Template) ExecuteString(m map[string]any) (string, error) {
 	return buf.String(), err
 }
 
-// MustExecuteString calls [ExecuteString].
-// It panics if an error was returned from [ExecuteString].
+// MustExecuteString is like [Template.ExecuteString] but panics if an error occurs.
 func (t *Template) MustExecuteString(m map[string]any) string {
 	s, err := t.ExecuteString(m)
 	mustNil(err)
 	return s
 }
 
-// ExecuteFunc executes the template with tag function.
+// ExecuteFunc executes the template with the tag function tf and returns the result.
 func (t *Template) ExecuteFunc(tf TagFunc) ([]byte, error) {
 	buf := bytes.NewBuffer(make([]byte, 0, t.bufSize))
 	err := t.execute(buf, nil, tf)
 	return buf.Bytes(), err
 }
 
-// MustExecuteFunc calls [ExecuteFunc].
-// It panics if an error was returned from [ExecuteFunc].
+// MustExecuteFunc is like [Template.ExecuteFunc] but panics if an error occurs.
 func (t *Template) MustExecuteFunc(tf TagFunc) []byte {
 	b, err := t.ExecuteFunc(tf)
 	mustNil(err)
 	return b
 }
 
-// ExecuteStringFunc executes the template with tag function.
+// ExecuteFuncString executes the template with the tag function tf and returns the result as a string.
 func (t *Template) ExecuteFuncString(tf TagFunc) (string, error) {
 	buf := bytes.NewBuffer(make([]byte, 0, t.bufSize))
 	err := t.execute(buf, nil, tf)
 	return buf.String(), err
 }
 
-// MustExecuteFuncString calls [ExecuteFuncString].
-// It panics if an error was returned from [ExecuteFuncString].
+// MustExecuteFuncString is like [Template.ExecuteFuncString] but panics if an error occurs.
 func (t *Template) MustExecuteFuncString(tf TagFunc) string {
 	s, err := t.ExecuteFuncString(tf)
 	mustNil(err)
 	return s
 }
 
-// ExecuteWriter executes the template and writes result to w.
-// Note that the w.Wirte will be called multiple times.
+// ExecuteWriter executes the template with the given values and writes the result to w.
+// Note that w.Write may be called multiple times.
 // See [Template] for supported data types.
 func (t *Template) ExecuteWriter(w io.Writer, m map[string]any) error {
 	return t.execute(w, m, nil)
 }
 
-// ExecuteWriterFunc executes the template with tag function.
-// Note that the w.Wirte will be called multiple times.
+// ExecuteWriterFunc executes the template with the tag function tf and writes the result to w.
+// Note that w.Write may be called multiple times.
 func (t *Template) ExecuteWriterFunc(w io.Writer, tf TagFunc) error {
 	return t.execute(w, nil, tf)
 }

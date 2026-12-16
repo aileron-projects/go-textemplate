@@ -6,8 +6,9 @@ import (
 	"strings"
 )
 
-// appendTagValue appends tag value to dst and returns new by slice.
-// It returns false if tag was not found in the m.
+// appendTagValue appends the value of the tag to dst and returns the extended slice.
+// Dots in the tag are used to look up nested maps.
+// It returns false if the tag was not found in m.
 func appendTagValue(dst []byte, m map[string]any, tag string) (b []byte, found bool) {
 	if m == nil {
 		return dst, false
@@ -68,13 +69,13 @@ func appendTagValue(dst []byte, m map[string]any, tag string) (b []byte, found b
 	case func() string:
 		b = append(dst, v()...)
 	default:
-		b = fmt.Append(dst, v) // Fallback to "%+v"
+		b = fmt.Append(dst, v) // Fallback to "%v"
 	}
 	return b, true
 }
 
-// appendComplex appends the string form of the complex c.
-// Remove if strconv would provide the corresponding functions.
+// appendComplex appends the string form of the complex number c to dst.
+// It can be removed once strconv provides an equivalent function.
 func appendComplex(dst []byte, c complex128, fmt byte, prec int, bitSize int) []byte {
 	dst = append(dst, '(')
 	dst = strconv.AppendFloat(dst, float64(real(c)), fmt, prec, bitSize)
